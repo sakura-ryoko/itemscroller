@@ -20,6 +20,11 @@ import fi.dy.masa.itemscroller.config.Configs;
 
 public class VillagerDataStorage
 {
+    public static final String VILLAGER_DATA = "VillagerData";
+    public static final String VILLAGER_GLOBAL_FAVORITES = "GlobalFavorites";
+    public static final String VILLAGER_DATA_FILE_PREFIX = "villager_data";
+    public static final String VILLAGER_DATA_FILE_EXT = ".nbt";
+
     private static final VillagerDataStorage INSTANCE = new VillagerDataStorage();
 
     private final Map<UUID, VillagerData> data = new HashMap<>();
@@ -121,12 +126,12 @@ public class VillagerDataStorage
 
     private void readFromNBT(CompoundData tags)
     {
-        if (tags == null || tags.contains("VillagerData", Constants.NBT.TAG_LIST) == false)
+        if (tags == null || !tags.contains(VILLAGER_DATA, Constants.NBT.TAG_LIST))
         {
             return;
         }
 
-        ListData tagList = tags.getList("VillagerData");
+        ListData tagList = tags.getList(VILLAGER_DATA);
         int count = tagList.size();
 
         for (int i = 0; i < count; i++)
@@ -140,7 +145,7 @@ public class VillagerDataStorage
             }
         }
 
-        tagList = tags.getList("GlobalFavorites");
+        tagList = tags.getList(VILLAGER_GLOBAL_FAVORITES);
         count = tagList.size();
 
         for (int i = 0; i < count; i++)
@@ -197,8 +202,8 @@ public class VillagerDataStorage
             globalFavoriteData.add(type.toTag());
         }
 
-	    tags.put("VillagerData", favoriteListData);
-	    tags.put("GlobalFavorites", globalFavoriteData);
+	    tags.put(VILLAGER_DATA, favoriteListData);
+	    tags.put(VILLAGER_GLOBAL_FAVORITES, globalFavoriteData);
 
         this.dirty = false;
 
@@ -209,12 +214,12 @@ public class VillagerDataStorage
     {
         String worldName = StringUtils.getWorldOrServerName();
 
-        if (worldName != null)
+        if (worldName == null)
         {
-            return "villager_data_" + worldName + ".nbt";
+            worldName = "unknown";
         }
 
-        return "villager_data.nbt";
+        return VILLAGER_DATA_FILE_PREFIX + "_"+worldName + VILLAGER_DATA_FILE_EXT;
     }
 
     private Path getSaveDirPath()
@@ -227,39 +232,31 @@ public class VillagerDataStorage
         this.data.clear();
         this.globalFavorites.clear();
 
-        try
+        Path saveDir = this.getSaveDirPath();
+
+        if (Files.isDirectory(saveDir))
         {
-            Path saveDir = this.getSaveDirPath();
+            Path file = saveDir.resolve(this.getFileName());
 
-            if (Files.isDirectory(saveDir))
+            if (Files.exists(file))
             {
-                Path file = saveDir.resolve(this.getFileName());
+                CompoundData data = DataFileUtils.readCompoundDataFromNbtFile(file);
 
-                if (Files.exists(file))
+                if (data != null && !data.isEmpty())
                 {
-//                    NbtCompound nbtIn = NbtUtils.readNbtFromFileAsPath(file, NbtSizeTracker.ofUnlimitedBytes());
-	                CompoundData data = DataFileUtils.readCompoundDataFromNbtFile(file);
-
-                    if (data != null && !data.isEmpty())
-                    {
-                        this.readFromNBT(data);
-                        //ItemScroller.debugLog("readFromDisk(): Successfully loaded villager's from file '{}'", file.toAbsolutePath());
-                    }
-                    else
-                    {
-                        ItemScroller.LOGGER.warn("readFromDisk(): Error reading villager data from file '{}'", file.toAbsolutePath());
-                    }
+                    this.readFromNBT(data);
+                    //ItemScroller.debugLog("readFromDisk(): Successfully loaded villager's from file '{}'", file.toAbsolutePath());
                 }
-                // File does not exist
+                else
+                {
+                    ItemScroller.LOGGER.warn("readFromDisk(): Error reading villager data from file '{}'", file.toAbsolutePath());
+                }
             }
-            else
-            {
-                ItemScroller.LOGGER.warn("readFromDisk(): Error reading villager data from dir '{}'", saveDir.toAbsolutePath());
-            }
+            // File does not exist
         }
-        catch (Exception e)
+        else
         {
-            ItemScroller.LOGGER.warn("Failed to read villager data from file", e);
+            ItemScroller.LOGGER.warn("readFromDisk(): Error reading villager data from dir '{}'", saveDir.toAbsolutePath());
         }
     }
 
@@ -267,53 +264,52 @@ public class VillagerDataStorage
     {
         if (this.dirty)
         {
-            try
-            {
-                Path saveDir = this.getSaveDirPath();
+            Path saveDir = this.getSaveDirPath();
 
-                if (!Files.exists(saveDir))
+            if (!Files.exists(saveDir) || !Files.isDirectory(saveDir))
+            {
+                if (Files.exists(saveDir))
                 {
-                    FileUtils.createDirectoriesIfMissing(saveDir);
-                    //ItemScroller.debugLog("writeToDisk(): Creating directory '{}'.", saveDir.toAbsolutePath());
+                    FileUtils.delete(saveDir);
                 }
 
-                if (Files.isDirectory(saveDir))
+                FileUtils.createDirectoriesIfMissing(saveDir);
+                //ItemScroller.debugLog("writeToDisk(): Creating directory '{}'.", saveDir.toAbsolutePath());
+            }
+
+            if (Files.isDirectory(saveDir) && Files.isWritable(saveDir))
+            {
+                Path fileTmp = saveDir.resolve(this.getFileName() + ".tmp");
+                Path fileReal = saveDir.resolve(this.getFileName());
+
+                CompoundData data = this.writeToNBT();
+
+                // Don't save file if there are no entries.
+                if (data.isEmpty())
                 {
-                    Path fileTmp = saveDir.resolve(this.getFileName() + ".tmp");
-                    Path fileReal = saveDir.resolve(this.getFileName());
-
-//                    NbtUtils.writeCompressed(this.writeToNBT(), fileTmp);
-	                CompoundData data = this.writeToNBT();
-
-                    // Don't save file if there are no entries.
-                    if (data.isEmpty())
-                    {
-                        if (Files.exists(fileReal))
-                        {
-                            Files.delete(fileReal);
-                        }
-
-                        this.dirty = false;
-                        return;
-                    }
-
-					DataFileUtils.writeCompoundDataToCompressedNbtFile(fileTmp, data);
-
                     if (Files.exists(fileReal))
                     {
-                        Files.delete(fileReal);
+                        FileUtils.delete(fileReal);
                     }
 
-                    Files.move(fileTmp, fileReal);
-
-                    //ItemScroller.debugLog("writeToDisk(): Successfully saved recipes file '{}'", fileReal.toAbsolutePath());
                     this.dirty = false;
+                    return;
                 }
+
+                DataFileUtils.writeCompoundDataToCompressedNbtFile(fileTmp, data);
+
+                if (Files.exists(fileReal))
+                {
+                    FileUtils.delete(fileReal);
+                }
+
+                FileUtils.move(fileTmp, fileReal);
+
+                //ItemScroller.debugLog("writeToDisk(): Successfully saved recipes file '{}'", fileReal.toAbsolutePath());
+                this.dirty = false;
             }
-            catch (Exception e)
-            {
-                ItemScroller.LOGGER.warn("Failed to write villager data to file!", e);
-            }
+
+//        ItemScroller.LOGGER.warn("Failed to write villager data to file!", e);
         }
     }
 }
