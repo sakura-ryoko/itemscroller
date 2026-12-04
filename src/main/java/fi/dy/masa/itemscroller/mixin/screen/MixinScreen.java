@@ -18,22 +18,11 @@ import fi.dy.masa.itemscroller.event.RenderEventHandler;
 @Mixin(Screen.class)
 public abstract class MixinScreen
 {
-    /*
-    @Inject(method = "renderWithTooltip",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/screen/Screen;render(Lnet/minecraft/client/gui/DrawContext;IIF)V",
-                    shift = At.Shift.AFTER))
-    private void itemscroller_inDrawScreenPre(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci)
-    {
-        RenderEventHandler.instance().onDrawCraftingScreenBackground(MinecraftClient.getInstance(), context, mouseX, mouseY);
-    }
-     */
-
     @Final @Shadow @Nullable protected Minecraft minecraft;
 
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "TAIL"))
-    private void itemscroller_onDrawScreenPost(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci)
+    private void itemscroller_onDrawScreenPost(GuiGraphicsExtractor graphics, CallbackInfo ci)
     {
-        RenderEventHandler.instance().onDrawScreenPost(GuiContext.fromGuiGraphics(graphics), this.minecraft, mouseX, mouseY);
+        RenderEventHandler.instance().onDrawScreenPost(GuiContext.fromGuiGraphics(graphics), this.minecraft);
     }
 }

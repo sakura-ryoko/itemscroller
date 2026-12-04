@@ -16,10 +16,7 @@ import fi.dy.masa.itemscroller.util.InputUtils;
 public abstract class MixinEffectsInInventory
 {
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
-    private void itemscroller_preventPotionEffectRendering(GuiGraphicsExtractor graphics,
-                                                           Collection<MobEffectInstance> activeEffects,
-                                                           int x0, int yStep, int mouseX, int mouseY, int maxWidth,
-                                                           CallbackInfo ci)
+    private void itemscroller_preventPotionEffectRendering(GuiGraphicsExtractor graphics, Collection<MobEffectInstance> activeEffects, int x0, int yStep, int maxWidth, CallbackInfo ci)
     {
         if (InputUtils.isRecipeViewOpen())
         {

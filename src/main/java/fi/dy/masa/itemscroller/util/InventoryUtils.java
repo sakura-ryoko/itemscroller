@@ -12,6 +12,7 @@ import it.unimi.dsi.fastutil.ints.IntIntMutablePair;
 import org.apache.commons.lang3.math.Fraction;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.*;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -47,6 +48,7 @@ import net.minecraft.world.level.gamerules.GameRules;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
 import fi.dy.masa.malilib.util.game.wrap.GameWrap;
+import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.itemscroller.ItemScroller;
 import fi.dy.masa.itemscroller.config.Configs;
 import fi.dy.masa.itemscroller.config.Hotkeys;
@@ -453,10 +455,14 @@ public class InventoryUtils
             return dragMoveFromSlotAtPositionCreative(gui, x, y, action);
         }
 
-        Slot slot = AccessorUtils.getSlotAtPosition(gui, x, y);
+        SlotWidget slotWidget = AccessorUtils.getSlotWidgetAtPosition(gui, x, y);
+        if (slotWidget == null) { return false; }
+        Slot slot = slotWidget.slot();
+        if (slot == null) { return false; }
         Minecraft mc = Minecraft.getInstance();
         MoveAmount amount = InputUtils.getMoveAmount(action);
-        boolean flag = slot != null && isValidSlot(slot, gui, true) && slot.mayPickup(mc.player);
+        boolean flag = slotWidget != null && isValidSlot(slot, gui, true) && slot.mayPickup(mc.player);
+        boolean result = false;
         //boolean cancel = flag && (amount == MoveAmount.LEAVE_ONE || amount == MoveAmount.MOVE_ONE);
 
         if (flag && slot.index != slotNumberLast &&
@@ -465,47 +471,47 @@ public class InventoryUtils
             switch (action)
             {
                 case MOVE_TO_OTHER_MOVE_ONE:
-                    tryMoveSingleItemToOtherInventory(slot, gui);
+                    result |= tryMoveSingleItemToOtherInventory(slot, gui);
                     break;
 
                 case MOVE_TO_OTHER_LEAVE_ONE:
-                    tryMoveAllButOneItemToOtherInventory(slot, gui);
+                    result |= tryMoveAllButOneItemToOtherInventory(slot, gui);
                     break;
 
                 case MOVE_TO_OTHER_STACKS:
-                    shiftClickSlot(gui, slot.index);
+                    result |= shiftClickSlot(gui, slot.index);
                     break;
 
                 case MOVE_TO_OTHER_MATCHING:
-                    tryMoveStacks(slot, gui, true, true, false);
+                    result |= tryMoveStacks(slot, gui, true, true, false);
                     break;
 
                 case DROP_ONE:
-                    clickSlot(gui, slot.index, 0, ContainerInput.THROW);
+                    result |= clickSlot(gui, slot.index, 0, ContainerInput.THROW);
                     break;
 
                 case DROP_LEAVE_ONE:
-                    leftClickSlot(gui, slot.index);
-                    rightClickSlot(gui, slot.index);
-                    dropItemsFromCursor(gui);
+                    result |= leftClickSlot(gui, slot.index);
+                    result |= rightClickSlot(gui, slot.index);
+                    result |= dropItemsFromCursor(gui);
                     break;
 
                 case DROP_STACKS:
-                    clickSlot(gui, slot.index, 1, ContainerInput.THROW);
+                    result |= clickSlot(gui, slot.index, 1, ContainerInput.THROW);
                     break;
 
                 case MOVE_DOWN_MOVE_ONE:
                 case MOVE_DOWN_LEAVE_ONE:
                 case MOVE_DOWN_STACKS:
                 case MOVE_DOWN_MATCHING:
-                    tryMoveItemsVertically(gui, slot, false, amount);
+                    result |= tryMoveItemsVertically(gui, slot, false, amount);
                     break;
 
                 case MOVE_UP_MOVE_ONE:
                 case MOVE_UP_LEAVE_ONE:
                 case MOVE_UP_STACKS:
                 case MOVE_UP_MATCHING:
-                    tryMoveItemsVertically(gui, slot, true, amount);
+                    result |= tryMoveItemsVertically(gui, slot, true, amount);
                     break;
 
                 default:
@@ -514,7 +520,7 @@ public class InventoryUtils
             DRAGGED_SLOTS.add(slot.index);
         }
 
-        return true;
+        return result;
     }
 
     private static boolean dragMoveFromSlotAtPositionCreative(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
@@ -1082,23 +1088,24 @@ public class InventoryUtils
         return false;
     }
 
-    public static void tryMoveStacks(Slot slot,
+    public static boolean tryMoveStacks(Slot slot,
                                      AbstractContainerScreen<? extends AbstractContainerMenu> gui,
                                      boolean matchingOnly,
                                      boolean toOtherInventory,
                                      boolean firstOnly)
     {
-        tryMoveStacks(slot.getItem(), slot, gui, matchingOnly, toOtherInventory, firstOnly);
+        return tryMoveStacks(slot.getItem(), slot, gui, matchingOnly, toOtherInventory, firstOnly);
     }
 
-    private static void tryMoveStacks(ItemStack stackReference,
-                                      Slot slot,
-                                      AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                      boolean matchingOnly,
-                                      boolean toOtherInventory,
-                                      boolean firstOnly)
+    private static boolean tryMoveStacks(ItemStack stackReference,
+                                         Slot slot,
+                                         AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                         boolean matchingOnly,
+                                         boolean toOtherInventory,
+                                         boolean firstOnly)
     {
         AbstractContainerMenu container = gui.getMenu();
+        boolean result = false;
         final int maxSlot = container.slots.size() - 1;
 
         for (int i = maxSlot; i >= 0; i--)
@@ -1114,12 +1121,12 @@ public class InventoryUtils
                 // Failed to shift-click items, try a manual method
                 if (success == false && Configs.Toggles.ITEM_MOVING_FALLBACK.getBooleanValue())
                 {
-                    clickSlotsToMoveItemsFromSlot(slotTmp, gui, toOtherInventory);
+                    result |= clickSlotsToMoveItemsFromSlot(slotTmp, gui, toOtherInventory);
                 }
 
                 if (firstOnly)
                 {
-                    return;
+                    return result;
                 }
             }
         }
@@ -1129,74 +1136,81 @@ public class InventoryUtils
             shiftClickSlotWithCheck(gui, slot.index) == false &&
             Configs.Toggles.ITEM_MOVING_FALLBACK.getBooleanValue())
         {
-            clickSlotsToMoveItemsFromSlot(slot, gui, toOtherInventory);
+            result |= clickSlotsToMoveItemsFromSlot(slot, gui, toOtherInventory);
         }
+
+        return result;
     }
 
-    private static void tryMoveItemsToMerchantBuySlots(MerchantScreen gui,
+    private static boolean tryMoveItemsToMerchantBuySlots(MerchantScreen gui,
                                                        boolean fillStacks)
     {
         MerchantOffers list = gui.getMenu().getOffers();
         int index = AccessorUtils.getSelectedMerchantRecipe(gui);
+        boolean result = false;
 
         if (list == null || list.size() <= index)
         {
-            return;
+            return result;
         }
 
         MerchantOffer recipe = list.get(index);
 
-        if (recipe == null)
-        {
-            return;
-        }
+        if (recipe == null) { return result; }
 
         ItemStack buy1 = recipe.getCostA();
         ItemStack buy2 = recipe.getCostB();
 
         if (isStackEmpty(buy1) == false)
         {
-            fillBuySlot(gui, 0, buy1, fillStacks);
+            result |= fillBuySlot(gui, 0, buy1, fillStacks);
         }
 
         if (isStackEmpty(buy2) == false)
         {
-            fillBuySlot(gui, 1, buy2, fillStacks);
+            result |= fillBuySlot(gui, 1, buy2, fillStacks);
         }
+
+        return result;
     }
 
-    private static void fillBuySlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                    int slotNum,
-                                    ItemStack buyStack,
-                                    boolean fillStacks)
+    private static boolean fillBuySlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                       int slotNum,
+                                       ItemStack buyStack,
+                                       boolean fillStacks)
     {
         Slot slot = gui.getMenu().getSlot(slotNum);
         ItemStack existingStack = slot.getItem();
         Minecraft mc = Minecraft.getInstance();
+        boolean result = false;
 
         // If there are items not matching the merchant recipe, move them out first
         if (isStackEmpty(existingStack) == false && areStacksEqual(buyStack, existingStack) == false)
         {
-            shiftClickSlot(gui, slotNum);
+            result |= shiftClickSlot(gui, slotNum);
         }
 
         existingStack = slot.getItem();
 
         if (isStackEmpty(existingStack) || areStacksEqual(buyStack, existingStack))
         {
-            moveItemsFromInventory(gui, slotNum, mc.player.getInventory(), buyStack, fillStacks);
+            result |= moveItemsFromInventory(gui, slotNum, mc.player.getInventory(), buyStack, fillStacks);
         }
+
+        return result;
     }
 
-    public static void handleRecipeClick(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                         Minecraft mc,
-                                         RecipeStorage recipes,
-                                         int hoveredRecipeId,
-                                         boolean isLeftClick,
-                                         boolean isRightClick,
-                                         boolean isPickBlock,
-                                         boolean isShiftDown)
+    public static boolean handleRecipeClick(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                            Minecraft mc,
+                                            RecipeStorage recipes,
+                                            int hoveredRecipeId,
+                                            boolean isLeftClick,
+                                            boolean isRightClick,
+                                            boolean isPickBlock,
+                                            boolean isShiftDown)
     {
+        boolean result = false;
+
         if (isLeftClick || isRightClick)
         {
             boolean changed = recipes.getSelection() != hoveredRecipeId;
@@ -1204,11 +1218,11 @@ public class InventoryUtils
 
             if (changed)
             {
-                InventoryUtils.clearFirstCraftingGridOfItems(recipes.getSelectedRecipe(), gui, false);
+                result |= InventoryUtils.clearFirstCraftingGridOfItems(recipes.getSelectedRecipe(), gui, false);
             }
             else
             {
-                InventoryUtils.tryMoveItemsToFirstCraftingGrid(recipes.getRecipe(hoveredRecipeId), gui, isShiftDown);
+                result |= InventoryUtils.tryMoveItemsToFirstCraftingGrid(recipes.getRecipe(hoveredRecipeId), gui, isShiftDown);
             }
 
             // Right click: Also craft the items
@@ -1225,27 +1239,27 @@ public class InventoryUtils
                         {
                             if (Configs.Generic.CARPET_CTRL_Q_CRAFTING.getBooleanValue())
                             {
-                                InventoryUtils.dropStack(gui, outputSlot.index);
+                                result |= InventoryUtils.dropStack(gui, outputSlot.index);
                             }
                             else
                             {
-                                InventoryUtils.dropStacksUntilEmpty(gui, outputSlot.index);
+                                result |= InventoryUtils.dropStacksUntilEmpty(gui, outputSlot.index);
                             }
                         }
                         else
                         {
-                            InventoryUtils.dropItem(gui, outputSlot.index);
+                            result |= InventoryUtils.dropItem(gui, outputSlot.index);
                         }
                     }
                     else
                     {
                         if (isShiftDown)
                         {
-                            InventoryUtils.shiftClickSlot(gui, outputSlot.index);
+                            result |= InventoryUtils.shiftClickSlot(gui, outputSlot.index);
                         }
                         else
                         {
-                            InventoryUtils.moveOneSetOfItemsFromSlotToPlayerInventory(gui, outputSlot);
+                            result |= InventoryUtils.moveOneSetOfItemsFromSlotToPlayerInventory(gui, outputSlot);
                         }
                     }
                 }
@@ -1253,11 +1267,13 @@ public class InventoryUtils
         }
         else if (isPickBlock)
         {
-            InventoryUtils.clearFirstCraftingGridOfAllItems(gui);
+            result |= InventoryUtils.clearFirstCraftingGridOfAllItems(gui);
         }
+
+        return result;
     }
 
-    public static void tryMoveItemsToFirstCraftingGrid(RecipePattern recipe,
+    public static boolean tryMoveItemsToFirstCraftingGrid(RecipePattern recipe,
                                                        AbstractContainerScreen<? extends AbstractContainerMenu> gui,
                                                        boolean fillStacks)
     {
@@ -1265,25 +1281,30 @@ public class InventoryUtils
 
         if (craftingOutputSlot != null)
         {
-            tryMoveItemsToCraftingGridSlots(recipe, craftingOutputSlot, gui, fillStacks);
+            return tryMoveItemsToCraftingGridSlots(recipe, craftingOutputSlot, gui, fillStacks);
         }
+
+        return false;
     }
 
-    public static void loadRecipeItemsToGridForOutputSlotUnderMouse(RecipePattern recipe,
+    public static boolean loadRecipeItemsToGridForOutputSlotUnderMouse(RecipePattern recipe,
                                                                     AbstractContainerScreen<? extends AbstractContainerMenu> gui)
     {
         Slot slot = AccessorUtils.getSlotUnderMouse(gui);
-        loadRecipeItemsToGridForOutputSlot(recipe, gui, slot);
+        // Nullable
+        return loadRecipeItemsToGridForOutputSlot(recipe, gui, slot);
     }
 
-    private static void loadRecipeItemsToGridForOutputSlot(RecipePattern recipe,
-                                                           AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                                           Slot outputSlot)
+    private static boolean loadRecipeItemsToGridForOutputSlot(RecipePattern recipe,
+                                                              AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                              Slot outputSlot)
     {
         if (isCraftingSlot(gui, outputSlot) && isStackEmpty(recipe.getResult()) == false)
         {
-            tryMoveItemsToCraftingGridSlots(recipe, outputSlot, gui, false);
+            return tryMoveItemsToCraftingGridSlots(recipe, outputSlot, gui, false);
         }
+
+        return false;
     }
 
     private static boolean tryMoveItemsCrafting(RecipeStorage recipes,
@@ -1295,6 +1316,7 @@ public class InventoryUtils
     {
         RecipePattern recipe = recipes.getSelectedRecipe();
         ItemStack stackRecipeOutput = recipe.getResult();
+        boolean result = false;
 
         // Try to craft items
         if (moveToOtherInventory)
@@ -1307,48 +1329,49 @@ public class InventoryUtils
                 {
                     if (moveEverything)
                     {
-                        craftAsManyItemsAsPossible(recipe, slot, gui);
+                        result |= craftAsManyItemsAsPossible(recipe, slot, gui);
                     }
                     else if (moveStacks)
                     {
-                        shiftClickSlot(gui, slot.index);
+                        result |= shiftClickSlot(gui, slot.index);
                     }
                     else
                     {
-                        moveOneSetOfItemsFromSlotToPlayerInventory(gui, slot);
+                        result |= moveOneSetOfItemsFromSlotToPlayerInventory(gui, slot);
                     }
                 }
             }
             // Scrolling over an empty output slot, clear the grid
             else
             {
-                clearCraftingGridOfAllItems(gui, CraftingHandler.getCraftingGridSlots(gui, slot));
+                result |= clearCraftingGridOfAllItems(gui, CraftingHandler.getCraftingGridSlots(gui, slot));
             }
         }
         // Try to move items to the grid
         else if (moveToOtherInventory == false && isStackEmpty(stackRecipeOutput) == false)
         {
-            tryMoveItemsToCraftingGridSlots(recipe, slot, gui, moveStacks);
+            result |= tryMoveItemsToCraftingGridSlots(recipe, slot, gui, moveStacks);
         }
 
-        return false;
+        return result;
     }
 
-    private static void craftAsManyItemsAsPossible(RecipePattern recipe,
-                                                   Slot slot,
-                                                   AbstractContainerScreen<? extends AbstractContainerMenu> gui)
+    private static boolean craftAsManyItemsAsPossible(RecipePattern recipe,
+                                                      Slot slot,
+                                                      AbstractContainerScreen<? extends AbstractContainerMenu> gui)
     {
         ItemStack result = recipe.getResult();
         int failSafe = 1024;
+        boolean ret = false;
 
         while (failSafe > 0 && slot.hasItem() && areStacksEqual(slot.getItem(), result))
         {
-            shiftClickSlot(gui, slot.index);
+            ret |= shiftClickSlot(gui, slot.index);
 
             // Ran out of some or all ingredients for the recipe
             if (slot.hasItem() == false || areStacksEqual(slot.getItem(), result) == false)
             {
-                tryMoveItemsToCraftingGridSlots(recipe, slot, gui, true);
+                ret |= tryMoveItemsToCraftingGridSlots(recipe, slot, gui, true);
             }
             // No change in the result slot after shift clicking, let's assume the craft failed and stop here
             else
@@ -1358,30 +1381,36 @@ public class InventoryUtils
 
             failSafe--;
         }
+
+        return ret;
     }
 
-    public static void clearFirstCraftingGridOfItems(RecipePattern recipe,
-                                                     AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                                     boolean clearNonMatchingOnly)
+    public static boolean clearFirstCraftingGridOfItems(RecipePattern recipe,
+                                                        AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                        boolean clearNonMatchingOnly)
     {
         Slot craftingOutputSlot = CraftingHandler.getFirstCraftingOutputSlotForGui(gui);
 
         if (craftingOutputSlot != null)
         {
             SlotRange range = CraftingHandler.getCraftingGridSlots(gui, craftingOutputSlot);
-            clearCraftingGridOfItems(recipe, gui, range, clearNonMatchingOnly);
+            return clearCraftingGridOfItems(recipe, gui, range, clearNonMatchingOnly);
         }
+
+        return false;
     }
 
-    public static void clearFirstCraftingGridOfAllItems(AbstractContainerScreen<? extends AbstractContainerMenu> gui)
+    public static boolean clearFirstCraftingGridOfAllItems(AbstractContainerScreen<? extends AbstractContainerMenu> gui)
     {
         Slot craftingOutputSlot = CraftingHandler.getFirstCraftingOutputSlotForGui(gui);
 
         if (craftingOutputSlot != null)
         {
             SlotRange range = CraftingHandler.getCraftingGridSlots(gui, craftingOutputSlot);
-            clearCraftingGridOfAllItems(gui, range);
+            return clearCraftingGridOfAllItems(gui, range);
         }
+
+        return false;
     }
 
     private static boolean clearCraftingGridOfItems(RecipePattern recipe,
@@ -1393,6 +1422,7 @@ public class InventoryUtils
         final int rangeSlots = range.getSlotCount();
         final int recipeSize = recipe.getRecipeLength();
         final int slotCount = Math.min(rangeSlots, recipeSize);
+        boolean result = false;
 
         for (int i = 0, slotNum = range.getFirst(); i < slotCount && slotNum < invSlots; i++, slotNum++)
         {
@@ -1401,16 +1431,17 @@ public class InventoryUtils
             if (slotTmp != null && slotTmp.hasItem() &&
                 (clearNonMatchingOnly == false || areStacksEqual(recipe.getRecipeItems()[i], slotTmp.getItem()) == false))
             {
-                shiftClickSlot(gui, slotNum);
+                result |= shiftClickSlot(gui, slotNum);
 
                 // Failed to clear the slot
                 if (slotTmp.hasItem())
                 {
-                    dropStack(gui, slotNum);
+                    result |= dropStack(gui, slotNum);
                 }
             }
         }
 
+        // Shouldn't return result here
         return true;
     }
 
@@ -1801,8 +1832,8 @@ public class InventoryUtils
         return count;
     }
 
-    public static void moveOneSetOfItemsFromSlotToPlayerInventory(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                                                  Slot slot)
+    public static boolean moveOneSetOfItemsFromSlotToPlayerInventory(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                                     Slot slot)
     {
         leftClickSlot(gui, slot.index);
 
@@ -1815,20 +1846,23 @@ public class InventoryUtils
             if (moveItemFromCursorToSlots(gui, slots) == false)
             {
                 slots = getSlotNumbersOfEmptySlotsInPlayerInventory(gui.getMenu(), false);
-                moveItemFromCursorToSlots(gui, slots);
+                return moveItemFromCursorToSlots(gui, slots);
             }
         }
+
+        return false;
     }
 
-    private static void moveOneRecipeItemIntoCraftingGrid(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                                          Slot slotGridFirst,
-                                                          ItemStack ingredientReference,
-                                                          IntArrayList targetSlots)
+    private static boolean moveOneRecipeItemIntoCraftingGrid(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                             Slot slotGridFirst,
+                                                             ItemStack ingredientReference,
+                                                             IntArrayList targetSlots)
     {
         AbstractContainerMenu container = gui.getMenu();
         int index = 0;
         int slotNum = -1;
         int slotCount = targetSlots.size();
+        boolean result = false;
 
         while (index < slotCount)
         {
@@ -1841,7 +1875,7 @@ public class InventoryUtils
             }
 
             // Pick up the ingredient stack from the found slot
-            leftClickSlot(gui, slotNum);
+            result |= leftClickSlot(gui, slotNum);
 
             // Successfully picked up ingredient items
             if (areStacksEqual(ingredientReference, gui.getMenu().getCarried()))
@@ -1865,8 +1899,10 @@ public class InventoryUtils
         // Return the rest of the items to the original slot
         if (slotNum >= 0 && isStackEmpty(gui.getMenu().getCarried()) == false)
         {
-            leftClickSlot(gui, slotNum);
+            result |= leftClickSlot(gui, slotNum);
         }
+
+        return result;
     }
 
     private static boolean moveItemFromCursorToSlots(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
@@ -1885,11 +1921,11 @@ public class InventoryUtils
         return false;
     }
 
-    private static void moveItemsFromInventory(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                               int slotTo,
-                                               Container invSrc,
-                                               ItemStack stackTemplate,
-                                               boolean fillStacks)
+    private static boolean moveItemsFromInventory(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                  int slotTo,
+                                                  Container invSrc,
+                                                  ItemStack stackTemplate,
+                                                  boolean fillStacks)
     {
         AbstractContainerMenu container = gui.getMenu();
 
@@ -1916,6 +1952,8 @@ public class InventoryUtils
                 }
             }
         }
+
+        return true;
     }
 
     private static int getSlotNumberOfLargestMatchingStackFromDifferentInventory(AbstractContainerMenu container,
@@ -2216,16 +2254,17 @@ public class InventoryUtils
     }
     */
 
-    private static void clickSlotsToMoveItemsFromSlot(Slot slotFrom,
-                                                      AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                                      boolean toOtherInventory)
+    private static boolean clickSlotsToMoveItemsFromSlot(Slot slotFrom,
+                                                         AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                         boolean toOtherInventory)
     {
+        boolean result = false;
         // Left click to pick up the found source stack
-        leftClickSlot(gui, slotFrom.index);
+        result |= leftClickSlot(gui, slotFrom.index);
 
         if (isStackEmpty(gui.getMenu().getCarried()))
         {
-            return;
+            return result;
         }
 
         for (Slot slotDst : gui.getMenu().slots)
@@ -2236,20 +2275,22 @@ public class InventoryUtils
                 (isStackEmpty(stackDst) || areStacksEqual(stackDst, gui.getMenu().getCarried())))
             {
                 // Left click to (try and) place items to the slot
-                leftClickSlot(gui, slotDst.index);
+                result |= leftClickSlot(gui, slotDst.index);
             }
 
             if (isStackEmpty(gui.getMenu().getCarried()))
             {
-                return;
+                return result;
             }
         }
 
         // Couldn't fit the entire stack to the target inventory, return the rest of the items
         if (isStackEmpty(gui.getMenu().getCarried()) == false)
         {
-            leftClickSlot(gui, slotFrom.index);
+            result |= leftClickSlot(gui, slotFrom.index);
         }
+
+        return result;
     }
 
     private static boolean clickSlotsToMoveSingleItem(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
@@ -2366,9 +2407,11 @@ public class InventoryUtils
         return ret;
     }
 
-    public static void dropStacksUntilEmpty(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                            int slotNum)
+    public static boolean dropStacksUntilEmpty(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                               int slotNum)
     {
+        boolean result = false;
+
         if (slotNum >= 0 && slotNum < gui.getMenu().slots.size())
         {
             Slot slot = gui.getMenu().getSlot(slotNum);
@@ -2376,15 +2419,19 @@ public class InventoryUtils
 
             while (failsafe-- > 0 && slot.hasItem())
             {
-                dropStack(gui, slotNum);
+                result |= dropStack(gui, slotNum);
             }
         }
+
+        return result;
     }
 
-    public static void dropStacksWhileHasItem(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                              int slotNum,
-                                              ItemStack stackReference)
+    public static boolean dropStacksWhileHasItem(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                 int slotNum,
+                                                 ItemStack stackReference)
     {
+        boolean result = false;
+
         if (slotNum >= 0 && slotNum < gui.getMenu().slots.size())
         {
             Slot slot = gui.getMenu().getSlot(slotNum);
@@ -2392,9 +2439,11 @@ public class InventoryUtils
 
             while (failsafe-- > 0 && areStacksEqual(slot.getItem(), stackReference))
             {
-                dropStack(gui, slotNum);
+                result |= dropStack(gui, slotNum);
             }
         }
+
+        return result;
     }
 
     private static boolean shiftClickSlotWithCheck(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
@@ -3282,15 +3331,15 @@ public class InventoryUtils
         }
     }
 
-    public static void clickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                 int slotNum,
-                                 int mouseButton,
-                                 ContainerInput type)
+    public static boolean clickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                    int slotNum,
+                                    int mouseButton,
+                                    ContainerInput type)
     {
         if (slotNum >= 0 && slotNum < gui.getMenu().slots.size())
         {
             Slot slot = gui.getMenu().getSlot(slotNum);
-            clickSlot(gui, slot, slotNum, mouseButton, type);
+            return clickSlot(gui, slot, slotNum, mouseButton, type);
         }
         else
         {
@@ -3298,6 +3347,7 @@ public class InventoryUtils
             {
                 Minecraft mc = Minecraft.getInstance();
                 mc.gameMode.handleContainerInput(gui.getMenu().containerId, slotNum, mouseButton, type, mc.player);
+                return true;
             }
             catch (Exception e)
             {
@@ -3305,99 +3355,107 @@ public class InventoryUtils
                                          gui.getClass().getName(), slotNum, mouseButton, type, e);
             }
         }
+
+        return false;
     }
 
-    public static void clickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                 Slot slot,
-                                 int slotNum,
-                                 int mouseButton,
-                                 ContainerInput type)
+    public static boolean clickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                    Slot slot,
+                                    int slotNum,
+                                    int mouseButton,
+                                    ContainerInput type)
     {
         try
         {
-            AccessorUtils.handleMouseClick(gui, slot, slotNum, mouseButton, type);
+
+            return AccessorUtils.handleMouseClick(gui, slot, slotNum, mouseButton, type);
         }
         catch (Exception e)
         {
             ItemScroller.LOGGER.warn("Exception while emulating a slot click: gui: '{}', slotNum: {}, mouseButton; {}, SlotActionType: {}",
                                      gui.getClass().getName(), slotNum, mouseButton, type, e);
         }
+
+        return false;
     }
 
-    public static void leftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, Slot slot, int slotNumber)
+    public static boolean leftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, Slot slot, int slotNumber)
     {
-        clickSlot(gui, slot, slotNumber, 0, ContainerInput.PICKUP);
+        return clickSlot(gui, slot, slotNumber, 0, ContainerInput.PICKUP);
     }
 
-    public static void rightClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, Slot slot, int slotNumber)
+    public static boolean rightClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, Slot slot, int slotNumber)
     {
-        clickSlot(gui, slot, slotNumber, 1, ContainerInput.PICKUP);
+        return clickSlot(gui, slot, slotNumber, 1, ContainerInput.PICKUP);
     }
 
-    public static void shiftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, Slot slot, int slotNumber)
+    public static boolean shiftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, Slot slot, int slotNumber)
     {
-        clickSlot(gui, slot, slotNumber, 0, ContainerInput.QUICK_MOVE);
+        return clickSlot(gui, slot, slotNumber, 0, ContainerInput.QUICK_MOVE);
     }
 
-    public static void leftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
+    public static boolean leftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
     {
-        clickSlot(gui, slotNum, 0, ContainerInput.PICKUP);
+        return clickSlot(gui, slotNum, 0, ContainerInput.PICKUP);
     }
 
-    public static void rightClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
+    public static boolean rightClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
     {
-        clickSlot(gui, slotNum, 1, ContainerInput.PICKUP);
+        return clickSlot(gui, slotNum, 1, ContainerInput.PICKUP);
     }
 
-    public static void shiftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
+    public static boolean shiftClickSlot(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
     {
-        clickSlot(gui, slotNum, 0, ContainerInput.QUICK_MOVE);
+        return clickSlot(gui, slotNum, 0, ContainerInput.QUICK_MOVE);
     }
 
-    public static void dropItemsFromCursor(AbstractContainerScreen<? extends AbstractContainerMenu> gui)
+    public static boolean dropItemsFromCursor(AbstractContainerScreen<? extends AbstractContainerMenu> gui)
     {
-        clickSlot(gui, -999, 0, ContainerInput.PICKUP);
+        return clickSlot(gui, -999, 0, ContainerInput.PICKUP);
     }
 
-    public static void dropItem(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
+    public static boolean dropItem(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
     {
-        clickSlot(gui, slotNum, 0, ContainerInput.THROW);
+        return clickSlot(gui, slotNum, 0, ContainerInput.THROW);
     }
 
-    public static void dropStack(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
+    public static boolean dropStack(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum)
     {
-        clickSlot(gui, slotNum, 1, ContainerInput.THROW);
+        return clickSlot(gui, slotNum, 1, ContainerInput.THROW);
     }
 
-    public static void swapSlots(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum, int otherSlot)
+    public static boolean swapSlots(AbstractContainerScreen<? extends AbstractContainerMenu> gui, int slotNum, int otherSlot)
     {
+        boolean result = false;
         //System.out.printf("swapSlots: [%d -> %d]\n", slotNum, otherSlot);
 
-        clickSlot(gui, slotNum, 8, ContainerInput.SWAP);
-        clickSlot(gui, otherSlot, 8, ContainerInput.SWAP);
-        clickSlot(gui, slotNum, 8, ContainerInput.SWAP);
+        result |= clickSlot(gui, slotNum, 8, ContainerInput.SWAP);
+        result |= clickSlot(gui, otherSlot, 8, ContainerInput.SWAP);
+        result |= clickSlot(gui, slotNum, 8, ContainerInput.SWAP);
+
+        return result;
     }
 
-    private static void dragSplitItemsIntoSlots(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
-                                                IntArrayList targetSlots)
+    private static boolean dragSplitItemsIntoSlots(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
+                                                   IntArrayList targetSlots)
     {
         ItemStack stackInCursor = gui.getMenu().getCarried();
 
         if (isStackEmpty(stackInCursor))
         {
-            return;
+            return false;
         }
 
         if (targetSlots.size() == 1)
         {
-            leftClickSlot(gui, targetSlots.getInt(0));
-            return;
+            return leftClickSlot(gui, targetSlots.getInt(0));
         }
 
+        boolean result = false;
         int numSlots = gui.getMenu().slots.size();
 
         // Start the drag
-        clickSlot(gui, -999, 0, ContainerInput.QUICK_CRAFT);
+        result |= clickSlot(gui, -999, 0, ContainerInput.QUICK_CRAFT);
 
         for (int slotNum : targetSlots)
         {
@@ -3406,11 +3464,13 @@ public class InventoryUtils
                 break;
             }
 
-            clickSlot(gui, slotNum, 1, ContainerInput.QUICK_CRAFT);
+            result |= clickSlot(gui, slotNum, 1, ContainerInput.QUICK_CRAFT);
         }
 
         // End the drag
-        clickSlot(gui, -999, 2, ContainerInput.QUICK_CRAFT);
+        result |= clickSlot(gui, -999, 2, ContainerInput.QUICK_CRAFT);
+
+        return result;
     }
 
     /**************************************************************

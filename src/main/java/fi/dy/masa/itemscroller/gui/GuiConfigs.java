@@ -10,7 +10,7 @@ import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.gui.GuiConfigsBase;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.IConfigGuiAllTab;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.itemscroller.Reference;
@@ -125,21 +125,24 @@ public class GuiConfigs extends GuiConfigsBase implements IConfigGuiAllTab
         return configs;
     }
 
-    private record ButtonListener(ConfigGuiTab tab, GuiConfigs parent) implements IButtonActionListener
+    private record ButtonListener(ConfigGuiTab tab, GuiConfigs parent) implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
 			GuiConfigs.tab = this.tab;
 
 			this.parent.reCreateListWidget(); // apply the new config width
+
             if (this.parent.getListWidget() != null)
             {
                 this.parent.getListWidget().resetScrollbarPosition();
             }
 			this.parent.initGui();
+
+            return true;
 		}
-	}
+    }
 
     public enum ConfigGuiTab
     {

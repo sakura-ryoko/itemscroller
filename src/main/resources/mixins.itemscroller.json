@@ -9,23 +9,26 @@
         "item.IMixinItemInstance",
         "item.IMixinSlot",
         "item.MixinItemStack",
-        "network.MixinMultiPlayerGameMode",
-        "network.MixinClientPacketListener",
-        "recipe.IMixinClientRecipeBook",
-        "recipe.IMixinResultSlot",
-        "recipe.IMixinRecipeBookWidget",
-        "recipe.MixinClientRecipeBook",
         "menu.IMixinAbstractCraftingMenu",
-        "screen.IMixinMerchantScreen",
-        "screen.IMixinAbstractRecipeBookScreen",
-        "screen.IMixinAbstractContainerScreen",
         "menu.MixinCraftingMenu",
+        "menu.MixinMerchantMenu",
+        "network.MixinClientPacketListener",
+        "network.MixinMultiPlayerGameMode",
+        "recipe.IMixinClientRecipeBook",
+        "recipe.IMixinRecipeBookWidget",
+        "recipe.IMixinResultSlot",
+        "recipe.MixinClientRecipeBook",
+        "screen.IMixinAbstractContainerScreen",
+        "screen.IMixinAbstractRecipeBookScreen",
+        "screen.IMixinMerchantScreen",
         "screen.MixinAbstractContainerScreen",
         "screen.MixinMerchantScreen",
-        "menu.MixinMerchantMenu",
         "screen.MixinScreen"
     ],
     "injectors": {
         "defaultRequire": 1
-  }
+    },
+    "client": [
+        "gui.MixinSlotWidget"
+    ]
 }

@@ -1,14 +1,14 @@
 package fi.dy.masa.itemscroller.event;
 
-import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.InventoryOverlay;
-import fi.dy.masa.malilib.render.RenderUtils;
-import fi.dy.masa.malilib.util.GuiUtils;
-import fi.dy.masa.malilib.util.StringUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.item.ItemStack;
+
+import fi.dy.masa.malilib.render.GuiContext;
+import fi.dy.masa.malilib.render.InventoryOverlay;
+import fi.dy.masa.malilib.util.GuiUtils;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.itemscroller.config.Configs;
 import fi.dy.masa.itemscroller.recipes.RecipePattern;
 import fi.dy.masa.itemscroller.recipes.RecipeStorage;
@@ -37,7 +37,7 @@ public class RenderEventHandler
         return INSTANCE;
     }
 
-    public void renderRecipeView(GuiContext ctx, Minecraft mc, int mouseX, int mouseY)
+    public void renderRecipeView(GuiContext ctx, Minecraft mc)
     {
         if (GuiUtils.getCurrentScreen() instanceof AbstractContainerScreen<?> gui &&
             InputUtils.isRecipeViewOpen())
@@ -64,24 +64,24 @@ public class RenderEventHandler
                 int row = i % this.recipesPerColumn;
                 int column = i / this.recipesPerColumn;
 
-                this.renderStoredRecipeStack(ctx, stack, recipeId, row, column, gui, selected);
+                this.renderStoredRecipeStack(ctx, stack, recipeId, row, column, selected);
             }
 
             if (Configs.Generic.CRAFTING_RENDER_RECIPE_ITEMS.getBooleanValue())
             {
-                final int recipeId = this.getHoveredRecipeId(mouseX, mouseY, recipes, gui);
+                final int recipeId = this.getHoveredRecipeId(ctx.mouseX(), ctx.mouseY(), recipes, gui);
                 RecipePattern recipe = recipeId >= 0 ? recipes.getRecipe(recipeId) : recipes.getSelectedRecipe();
 
-                this.renderRecipeItems(ctx, recipe, recipes.getRecipeCountPerPage(), gui);
+                this.renderRecipeItems(ctx, recipe, recipes.getRecipeCountPerPage());
             }
 
 	        ctx.pose().popMatrix();
         }
     }
 
-    public void onDrawScreenPost(GuiContext ctx, Minecraft mc, int mouseX, int mouseY)
+    public void onDrawScreenPost(GuiContext ctx, Minecraft mc)
     {
-        this.renderRecipeView(ctx, mc, mouseX, mouseY);
+        this.renderRecipeView(ctx, mc);
 
         if (GuiUtils.getCurrentScreen() instanceof AbstractContainerScreen<?> gui)
         {
@@ -95,7 +95,7 @@ public class RenderEventHandler
             if (InputUtils.isRecipeViewOpen())
             {
                 RecipeStorage recipes = RecipeStorage.getInstance();
-                final int recipeId = this.getHoveredRecipeId(mouseX, mouseY, recipes, gui);
+                final int recipeId = this.getHoveredRecipeId(ctx.mouseX(), ctx.mouseY(), recipes, gui);
 
 	            ctx.pose().pushMatrix();
 	            ctx.pose().translate(0, 0);      // z = 300.f
@@ -103,16 +103,16 @@ public class RenderEventHandler
                 if (recipeId >= 0)
                 {
                     RecipePattern recipe = recipes.getRecipe(recipeId);
-                    this.renderHoverTooltip(ctx, mouseX, mouseY, recipe, gui);
+                    this.renderHoverTooltip(ctx, recipe);
                 }
                 else if (Configs.Generic.CRAFTING_RENDER_RECIPE_ITEMS.getBooleanValue())
                 {
                     RecipePattern recipe = recipes.getSelectedRecipe();
-                    ItemStack stack = this.getHoveredRecipeIngredient(mouseX, mouseY, recipe, recipes.getRecipeCountPerPage(), gui);
+                    ItemStack stack = this.getHoveredRecipeIngredient(ctx.mouseX(), ctx.mouseY(), recipe, recipes.getRecipeCountPerPage());
 
                     if (!InventoryUtils.isStackEmpty(stack))
                     {
-                        InventoryOverlay.renderStackToolTip(ctx, (int) mouseX, (int) mouseY, stack);
+                        InventoryOverlay.renderStackToolTip(ctx, (int) ctx.mouseX(), (int) ctx.mouseY(), stack);
                     }
                 }
 
@@ -151,14 +151,13 @@ public class RenderEventHandler
         this.columnWidth = stackBaseHeight + this.numberTextWidth + this.gapColumn;
     }
 
-    private void renderHoverTooltip(GuiContext ctx, double mouseX, double mouseY, RecipePattern recipe,
-                                    AbstractContainerScreen<?> gui)
+    private void renderHoverTooltip(GuiContext ctx, RecipePattern recipe)
     {
         ItemStack stack = recipe.getResult();
 
         if (!InventoryUtils.isStackEmpty(stack))
         {
-            InventoryOverlay.renderStackToolTip(ctx, (int) mouseX, (int) mouseY, stack);
+            InventoryOverlay.renderStackToolTip(ctx, (int) ctx.mouseX(), (int) ctx.mouseY(), stack);
         }
     }
 
@@ -191,8 +190,7 @@ public class RenderEventHandler
         return -1;
     }
 
-    private void renderStoredRecipeStack(GuiContext ctx, ItemStack stack, int recipeId, int row, int column,
-                                         AbstractContainerScreen<?> gui, boolean selected)
+    private void renderStoredRecipeStack(GuiContext ctx, ItemStack stack, int recipeId, int row, int column, boolean selected)
     {
         final Font font = this.mc.font;
         final String indexStr = String.valueOf(recipeId + 1);
@@ -215,8 +213,7 @@ public class RenderEventHandler
     }
 
     private void renderRecipeItems(GuiContext ctx,
-                                   RecipePattern recipe, int recipeCountPerPage,
-                                   AbstractContainerScreen<?> gui)
+                                   RecipePattern recipe, int recipeCountPerPage)
     {
         ItemStack[] items = recipe.getRecipeItems();
         final int recipeDimensions = (int) Math.ceil(Math.sqrt(Math.min(recipe.getRecipeLength(), 9)));
@@ -238,8 +235,7 @@ public class RenderEventHandler
     }
 
     private ItemStack getHoveredRecipeIngredient(int mouseX, int mouseY,
-                                                 RecipePattern recipe, int recipeCountPerPage,
-                                                 AbstractContainerScreen<?> gui)
+                                                 RecipePattern recipe, int recipeCountPerPage)
     {
         final int recipeDimensions = (int) Math.ceil(Math.sqrt(Math.min(recipe.getRecipeLength(), 9)));
         int scaledStackDimensions = (int) (16 * this.scale);
@@ -281,11 +277,13 @@ public class RenderEventHandler
         if (border)
         {
             // Draw a light/white border around the stack
-            RenderUtils.drawOutline(ctx, x - 1, y - 1, w + 2, w + 2, 0xFFFFFFFF);
+            ctx.drawOutline(x - 1, y - 1, w + 2, w + 2, 0xFFFFFFFF);
+//            RenderUtils.drawOutline(ctx, x - 1, y - 1, w + 2, w + 2, 0xFFFFFFFF);
         }
 
         // light background for the item
-        RenderUtils.drawRect(ctx, x, y, w, w, 0x20FFFFFF);
+        ctx.drawRect(x, y, w, w, 0x20FFFFFF);
+//        RenderUtils.drawRect(ctx, x, y, w, w, 0x20FFFFFF);
 
         if (!InventoryUtils.isStackEmpty(stack))
         {

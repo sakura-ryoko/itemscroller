@@ -5,15 +5,14 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 
-import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.hotkeys.*;
 import fi.dy.masa.malilib.util.GuiUtils;
+import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.itemscroller.Reference;
 import fi.dy.masa.itemscroller.config.Configs;
@@ -56,11 +55,11 @@ public class InputHandler implements IKeybindProvider, IKeyboardInputHandler, IM
             int oldIndex = recipes.getSelection();
             int recipesPerPage = recipes.getRecipeCountPerPage();
 //            int recipeIndexChange = GuiBase.isShiftDown() ? recipesPerPage : recipesPerPage / 2;
-	        int recipeIndexChange = (input.hasShiftDown() || GuiBase.isShiftDown()) ? recipesPerPage : recipesPerPage / 2;
+	        int recipeIndexChange = (input.hasShiftDown() || fi.dy.masa.malilib.util.input.InputUtils.isShiftDown()) ? recipesPerPage : recipesPerPage / 2;
 
             if (input.key() >= ScanCodes.SCAN_KP_1 && input.key() <= ScanCodes.SCAN_KP_9)
             {
-                index = Mth.clamp(input.key() - ScanCodes.SCAN_KP_1, 0, 8);
+                index = MathUtils.clamp(input.key() - ScanCodes.SCAN_KP_1, 0, 8);
             }
             else if (input.key() == ScanCodes.SCAN_UP && oldIndex > 0)
             {
@@ -177,7 +176,7 @@ public class InputHandler implements IKeybindProvider, IKeyboardInputHandler, IM
                 else
                 {
                     Slot slot = AccessorUtils.getSlotUnderMouse(gui);
-                    final boolean isShiftDown = GuiBase.isShiftDown();
+                    final boolean isShiftDown = fi.dy.masa.malilib.util.input.InputUtils.isShiftDown();
 
                     if (keyState && isAttackUseOrPick)
                     {
