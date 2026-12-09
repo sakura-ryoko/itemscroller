@@ -21,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.render.GuiContext;
+import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.itemscroller.config.Configs;
 import fi.dy.masa.itemscroller.config.Hotkeys;
@@ -159,25 +160,30 @@ public abstract class MixinMerchantScreen extends AbstractContainerScreen<Mercha
                 this.favoriteData = favoriteData;
             }
 
-            int numFavorites = favoriteData.favorites().size();
-
-            //  && this.scrollOff < numFavorites
-            if (numFavorites > 0)
+            if (this.tradeArea != null)
             {
-                int screenX = (this.width - this.imageWidth) / 2;
-                int screenY = (this.height - this.imageHeight) / 2;
-                int buttonsStartX = screenX + 5;
-                int buttonsStartY = screenY + 16 + 2;
-                int x = buttonsStartX + 89 - 8;
-                int y = buttonsStartY + 2;
-//                float z = 300;
-                IGuiIcon icon = favoriteData.isGlobal() ? ItemScrollerIcons.STAR_5_PURPLE : ItemScrollerIcons.STAR_5_YELLOW;
+                final int buttonWidth = 89;
+                final int buttonHeight = 20;
+                final int scrollOffset = (int) (this.tradeArea.getScrollAmount() / buttonHeight);
+                final int numFavorites = favoriteData.favorites().size();
 
-                // - this.scrollOff
-                for (int i = 0; i < (numFavorites); ++i)
+                if (numFavorites > 0 && scrollOffset < numFavorites)
                 {
-                    icon.renderAt(GuiContext.fromGuiGraphics(graphics), x, y, false, false);
-                    y += 20;
+                    final int screenX = (this.width - this.imageWidth) / 2;
+                    final int screenY = (this.height - this.imageHeight) / 2;
+                    final int buttonsStartX = screenX + 5;
+                    final int buttonsStartY = screenY + 16 + 2;
+                    final int x = buttonsStartX + buttonWidth - 8;
+                    int y = buttonsStartY + 2;
+//                float z = 300;
+                    IGuiIcon icon = favoriteData.isGlobal() ? ItemScrollerIcons.STAR_5_PURPLE : ItemScrollerIcons.STAR_5_YELLOW;
+
+                    // - this.scrollOff
+                    for (int i = 0; i < (numFavorites - scrollOffset); ++i)
+                    {
+                        icon.renderAt(GuiContext.fromGuiGraphics(graphics), x, y, false, false);
+                        y += buttonHeight;
+                    }
                 }
             }
         }
@@ -193,19 +199,19 @@ public abstract class MixinMerchantScreen extends AbstractContainerScreen<Mercha
     @Unique
     private int getHoveredTradeButtonIndex(double mouseX, double mouseY)
     {
-        int screenX = (this.width - this.imageWidth) / 2;
-        int screenY = (this.height - this.imageHeight) / 2;
-        int buttonsStartX = screenX + 5;
-        int buttonsStartY = screenY + 16 + 2;
-        int buttonWidth = 89;
-        int buttonHeight = 20;
+        if (this.tradeArea == null) { return -1; }
+        final int screenX = (this.width - this.imageWidth) / 2;
+        final int screenY = (this.height - this.imageHeight) / 2;
+        final int buttonsStartX = screenX + 5;
+        final int buttonsStartY = screenY + 16 + 2;
+        final int buttonWidth = 89;
+        final int buttonHeight = 20;
 
         if (mouseX >= buttonsStartX && mouseX <= buttonsStartX + buttonWidth &&
-            mouseY >= buttonsStartY && mouseY <= buttonsStartY + 7 * buttonHeight &&
-            this.tradeArea != null)
+            mouseY >= buttonsStartY && mouseY <= buttonsStartY + 7 * buttonHeight)
         {
-//            return this.scrollOff + (((int) mouseY - buttonsStartY) / buttonHeight);
-	        return (int) (this.tradeArea.getScrollAmount() + ((double) ((int) mouseY - buttonsStartY) / buttonHeight));
+            final int scrollOffset = (int) (this.tradeArea.getScrollAmount() / buttonHeight);
+	        return (int) (scrollOffset + ((mouseY - buttonsStartY) / buttonHeight));
         }
 
         return -1;
