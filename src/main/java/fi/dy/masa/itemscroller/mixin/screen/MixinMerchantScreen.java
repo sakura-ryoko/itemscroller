@@ -21,7 +21,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.itemscroller.config.Configs;
 import fi.dy.masa.itemscroller.config.Hotkeys;
@@ -135,12 +134,12 @@ public abstract class MixinMerchantScreen extends AbstractContainerScreen<Mercha
     }
 
     @Inject(method = "selectTrade", at = @At("HEAD"), cancellable = true)
-    private void itemscroller_fixRecipeIndex(CallbackInfo ci)
+    private void itemscroller_fixRecipeIndex(int index, CallbackInfo ci)
     {
         if (Configs.Toggles.VILLAGER_TRADE_FEATURES.getBooleanValue() &&
             this.getMenu() instanceof IMerchantScreenHandler)
         {
-            if (VillagerUtils.switchToTradeByVisibleIndex(this.selectedOfferIndex))
+            if (VillagerUtils.switchToTradeByVisibleIndex(index))
             {
                 ci.cancel();
             }
