@@ -279,27 +279,31 @@ public class RecipeStorage
             {
                 RecipePattern entry = this.recipes[i];
                 CompoundData tag = entry.writeToData(registry);
-                tag.putByte(RECIPE_INDEX, (byte) i);
 
-                if (entry.getRecipeCategory() != null)
+                if (!tag.isEmpty())
                 {
-                    String id = RecipeBookUtils.getRecipeCategoryId(entry.getRecipeCategory());
+                    tag.putByte(RECIPE_INDEX, (byte) i);
 
-                    if (!id.isEmpty())
+                    if (entry.getRecipeCategory() != null)
                     {
-                        tag.putString(RECIPE_CATEGORY, id);
-                    }
-                }
-                if (entry.getNetworkRecipeId() != null)
-                {
-                    tag.putInt(RECIPE_NETWORK_ID, entry.getNetworkRecipeId().index());
-                }
-                if (entry.getRecipeType() != null)
-                {
-                    tag.putString(RECIPE_TYPE, entry.getRecipeType().name().toLowerCase());
-                }
+                        String id = RecipeBookUtils.getRecipeCategoryId(entry.getRecipeCategory());
 
-                tagRecipes.add(tag);
+                        if (!id.isEmpty())
+                        {
+                            tag.putString(RECIPE_CATEGORY, id);
+                        }
+                    }
+                    if (entry.getNetworkRecipeId() != null)
+                    {
+                        tag.putInt(RECIPE_NETWORK_ID, entry.getNetworkRecipeId().index());
+                    }
+                    if (entry.getRecipeType() != null)
+                    {
+                        tag.putString(RECIPE_TYPE, entry.getRecipeType().name().toLowerCase());
+                    }
+
+                    tagRecipes.add(tag);
+                }
             }
         }
 
@@ -333,40 +337,33 @@ public class RecipeStorage
 
     public void readFromDisk(@Nonnull RegistryAccess registry)
     {
-        try
+        Path saveDir = this.getSaveDir();
+
+        if (Files.isDirectory(saveDir))
         {
-            Path saveDir = this.getSaveDir();
+            Path file = saveDir.resolve(this.getFileName());
 
-            if (Files.isDirectory(saveDir))
+            if (Files.exists(file))
             {
-                Path file = saveDir.resolve(this.getFileName());
+                CompoundData nbtIn = DataFileUtils.readCompoundDataFromNbtFile(file);
 
-                if (Files.exists(file))
+                if (nbtIn != null && !nbtIn.isEmpty())
                 {
-                    CompoundData nbtIn = DataFileUtils.readCompoundDataFromNbtFile(file);
+                    this.initRecipes();
+                    this.readFromNBT(nbtIn, registry);
 
-                    if (nbtIn != null && !nbtIn.isEmpty())
-                    {
-                        this.initRecipes();
-                        this.readFromNBT(nbtIn, registry);
-
-                        //ItemScroller.debugLog("readFromDisk(): Successfully loaded recipe's from file '{}'", file.toAbsolutePath());
-                    }
-                    else
-                    {
-                        ItemScroller.LOGGER.warn("readFromDisk(): Error reading recipes from file '{}'", file.toAbsolutePath());
-                    }
+                    //ItemScroller.debugLog("readFromDisk(): Successfully loaded recipe's from file '{}'", file.toAbsolutePath());
                 }
-                // File does not exist
+                else
+                {
+                    ItemScroller.LOGGER.warn("readFromDisk(): Error reading recipes from file '{}'", file.toAbsolutePath());
+                }
             }
-            else
-            {
-                ItemScroller.LOGGER.warn("readFromDisk(): Error reading recipes saveDir '{}'", saveDir.toAbsolutePath());
-            }
+            // File does not exist
         }
-        catch (Exception e)
+        else
         {
-            ItemScroller.LOGGER.warn("readFromDisk(): Failed to read recipes from file", e);
+            ItemScroller.LOGGER.warn("readFromDisk(): Error reading recipes saveDir '{}'", saveDir.toAbsolutePath());
         }
     }
 
@@ -374,53 +371,51 @@ public class RecipeStorage
     {
         if (this.dirty)
         {
-            try
-            {
-                Path saveDir = this.getSaveDir();
+            Path saveDir = this.getSaveDir();
 
-                if (!Files.exists(saveDir))
+            if (!Files.exists(saveDir) || !Files.isDirectory(saveDir))
+            {
+                if (Files.exists(saveDir))
                 {
-                    FileUtils.createDirectoriesIfMissing(saveDir);
-                    //ItemScroller.debugLog("writeToDisk(): Creating directory '{}'.", saveDir.toAbsolutePath());
+                    FileUtils.delete(saveDir);
                 }
 
-                if (Files.isDirectory(saveDir))
+                FileUtils.createDirectoriesIfMissing(saveDir);
+                //ItemScroller.debugLog("writeToDisk(): Creating directory '{}'.", saveDir.toAbsolutePath());
+            }
+
+            if (Files.isDirectory(saveDir))
+            {
+                Path fileTmp = saveDir.resolve(this.getFileName() + ".tmp");
+                Path fileReal = saveDir.resolve(this.getFileName());
+
+                CompoundData data = this.writeToNBT(registry);
+
+                // Don't save a file if there are no recipe's to save.
+                if (data.isEmpty())
                 {
-                    Path fileTmp = saveDir.resolve(this.getFileName() + ".tmp");
-                    Path fileReal = saveDir.resolve(this.getFileName());
-
-//                    NbtUtils.writeCompressed(this.writeToNBT(registry), fileTmp);
-	                CompoundData data = this.writeToNBT(registry);
-
-                    // Don't save a file if there are no recipe's to save.
-                    if (data.isEmpty())
-                    {
-                        if (Files.exists(fileReal))
-                        {
-                            Files.delete(fileReal);
-                        }
-
-                        this.dirty = false;
-                        return;
-                    }
-
-	                DataFileUtils.writeCompoundDataToCompressedNbtFile(fileTmp, data);
-
                     if (Files.exists(fileReal))
                     {
-                        Files.delete(fileReal);
+                        FileUtils.delete(fileReal);
                     }
 
-                    Files.move(fileTmp, fileReal);
-
-                    //ItemScroller.debugLog("writeToDisk(): Successfully saved recipes file '{}'", fileReal.toAbsolutePath());
                     this.dirty = false;
+                    return;
                 }
+
+                DataFileUtils.writeCompoundDataToCompressedNbtFile(fileTmp, data);
+
+                if (Files.exists(fileReal))
+                {
+                    FileUtils.delete(fileReal);
+                }
+
+                FileUtils.move(fileTmp, fileReal);
+
+                //ItemScroller.debugLog("writeToDisk(): Successfully saved recipes file '{}'", fileReal.toAbsolutePath());
+                this.dirty = false;
             }
-            catch (Exception e)
-            {
-                ItemScroller.LOGGER.warn("writeToDisk(): Failed to write recipes to file!", e);
-            }
+//                ItemScroller.LOGGER.warn("writeToDisk(): Failed to write recipes to file!", e);
         }
     }
 }
