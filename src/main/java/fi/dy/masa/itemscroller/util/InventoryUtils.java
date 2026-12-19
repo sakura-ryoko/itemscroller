@@ -483,7 +483,8 @@ public class InventoryUtils
                     break;
 
                 case MOVE_TO_OTHER_MATCHING:
-                    result |= tryMoveStacks(slot, gui, true, true, false);
+                    tryMoveStacks(slot, gui, true, true, false);
+                    result = true;
                     break;
 
                 case DROP_ONE:
