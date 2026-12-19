@@ -520,7 +520,8 @@ public class InventoryUtils
             DRAGGED_SLOTS.add(slot.index);
         }
 
-        return result;
+//        ItemScroller.debugLog("dragMoveFromSlotAtPosition(): flag: [{}], result: [{}]", flag, result);
+        return flag;
     }
 
     private static boolean dragMoveFromSlotAtPositionCreative(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
