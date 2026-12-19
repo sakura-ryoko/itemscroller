@@ -483,10 +483,9 @@ public class InventoryUtils
                     break;
 
                 case MOVE_TO_OTHER_MATCHING:
-    				tryMoveStacks(slot, gui, true, true, false);
-    				result = true;
-    				break;
-
+                    tryMoveStacks(slot, gui, true, true, false);
+                    result = true;
+                    break;
 
                 case DROP_ONE:
                     result |= clickSlot(gui, slot.index, 0, ContainerInput.THROW);
