@@ -483,8 +483,7 @@ public class InventoryUtils
                     break;
 
                 case MOVE_TO_OTHER_MATCHING:
-                    tryMoveStacks(slot, gui, true, true, false);
-                    result = true;
+                    result |= tryMoveStacks(slot, gui, true, true, false);
                     break;
 
                 case DROP_ONE:
@@ -521,7 +520,8 @@ public class InventoryUtils
             DRAGGED_SLOTS.add(slot.index);
         }
 
-        return result;
+//        ItemScroller.debugLog("dragMoveFromSlotAtPosition(): flag: [{}], result: [{}]", flag, result);
+        return flag;
     }
 
     private static boolean dragMoveFromSlotAtPositionCreative(AbstractContainerScreen<? extends AbstractContainerMenu> gui,
