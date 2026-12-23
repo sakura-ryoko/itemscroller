@@ -20,7 +20,6 @@ public class WorldLoadListener implements IWorldLoadListener
         if (worldBefore != null && worldAfter == null)
         {
             this.writeData(worldBefore.registryAccess());
-            VillagerDataStorage.getInstance().writeToDisk();
         }
     }
 
@@ -34,7 +33,6 @@ public class WorldLoadListener implements IWorldLoadListener
         {
             Configs.checkBaseLanguage();
             this.readStoredData(worldAfter.registryAccess());
-            VillagerDataStorage.getInstance().readFromDisk();
         }
 
         // Logging out
@@ -50,6 +48,8 @@ public class WorldLoadListener implements IWorldLoadListener
         {
             RecipeStorage.getInstance().writeToDisk(registryManager);
         }
+
+        VillagerDataStorage.getInstance().writeToDisk();
     }
 
     private void readStoredData(@Nonnull RegistryAccess registryManager)
@@ -58,5 +58,7 @@ public class WorldLoadListener implements IWorldLoadListener
         {
             RecipeStorage.getInstance().readFromDisk(registryManager);
         }
+
+        VillagerDataStorage.getInstance().readFromDisk();
     }
 }
