@@ -247,7 +247,7 @@ public class KeybindCallbacks implements IHotkeyCallback, IClientTickHandler
                         ClickPacketBuffer.setShouldBufferClickPackets(true);
                     }
 
-                    if (Configs.Generic.MASS_CRAFT_RECIPE_BOOK.getBooleanValue() && recipe.getNetworkRecipeId() != null)
+                    if (Configs.Generic.MASS_CRAFT_RECIPE_BOOK.getBooleanValue() && recipe.prepareMassCraftBook(mc))
                     {
                         this.onTickRecipeBook(mc, gui, range, outputSlot, recipe, limit);
 
