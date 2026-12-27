@@ -204,7 +204,58 @@ public class RecipePattern
         return RecipeBookUtils.Type.fromRecipeDisplay(entry.display()) == this.recipeType;
     }
 
-    public @Nullable Pair<RecipeDisplayId, RecipeDisplayEntry> matchClientRecipeBook(Minecraft mc)
+        private static boolean isTableDisplay(RecipeDisplayEntry entry)
+    {
+        return entry != null &&
+               (entry.display() instanceof net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay ||
+                entry.display() instanceof net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay);
+    }
+
+    // Only use displays for the recipe actually matched by the grid in this world.
+    private static @Nullable RecipeDisplayEntry knownDisplay(RecipeManager manager, RecipeHolder<?> holder,
+                                                              Map<RecipeDisplayId, RecipeDisplayEntry> known)
+    {
+        List<RecipeDisplayEntry> candidates = new ArrayList<>(1);
+        manager.listDisplaysForRecipe(holder.id(), display -> {
+            RecipeDisplayEntry entry = known.get(display.id());
+            if (isTableDisplay(entry)) candidates.add(entry);
+        });
+        return candidates.size() == 1 ? candidates.getFirst() : null;
+    }
+
+    // Validate old NBT and book updates once per batch before sending any placement.
+    public boolean prepareMassCraftBook(Minecraft mc)
+    {
+        if (mc.player == null || mc.level == null || this.isEmpty()) return false;
+        var known = ((IMixinClientRecipeBook) mc.player.getRecipeBook()).itemscroller_getRecipeMap();
+        var saved = this.networkRecipeId;
+        if (!mc.hasSingleplayerServer() || mc.getSingleplayerServer() == null)
+            return saved != null && isTableDisplay(known.get(saved));
+
+        ServerLevel level = mc.getSingleplayerServer().getLevel(mc.level.dimension());
+        if (level == null || (recipe.length != 9 && recipe.length != 4)) return false;
+        int width = recipe.length == 9 ? 3 : 2;
+        CraftingInput input = CraftingInput.of(width, width, Arrays.asList(recipe));
+        RecipeManager manager = level.recipeAccess();
+        var info = saved == null ? null : manager.getRecipeFromDisplay(saved);
+        if (info != null && isTableDisplay(known.get(saved)) &&
+            info.parent().value() instanceof CraftingRecipe craft && craft.matches(input, level) &&
+            RecipeBookUtils.areStacksEqual(this.result, craft.assemble(input))) return true;
+
+        var actual = manager.getRecipeFor(RecipeType.CRAFTING, input, level);
+        if (actual.isEmpty() || !RecipeBookUtils.areStacksEqual(this.result, actual.get().value().assemble(input)))
+            return false;
+        RecipeDisplayEntry entry = knownDisplay(manager, actual.get(), known);
+        if (entry == null) return false;
+        this.storeNetworkRecipeId(entry.id());
+        this.storeRecipeCategory(entry.category());
+        this.storeRecipeDisplayEntry(entry);
+        this.storeRecipeType(RecipeBookUtils.Type.fromRecipeDisplay(entry.display()));
+        return true;
+    }
+
+
+	public @Nullable Pair<RecipeDisplayId, RecipeDisplayEntry> matchClientRecipeBook(Minecraft mc)
     {
         Pair<RecipeDisplayId, RecipeDisplayEntry> pair;
 
@@ -222,11 +273,18 @@ public class RecipePattern
             return null;
         }
 
-        for (RecipeDisplayId id : recipeMap.keySet())
+        if (this.vanillaRecipe != null && mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null)
+        {
+            RecipeDisplayEntry exact = knownDisplay(mc.getSingleplayerServer().getRecipeManager(), this.vanillaRecipe, recipeMap);
+            return exact == null ? null : Pair.of(exact.id(), exact);
+        }
+
+
+		for (RecipeDisplayId id : recipeMap.keySet())
         {
             RecipeDisplayEntry entry = recipeMap.get(id);
 
-            if (entry != null)
+            if (isTableDisplay(entry))
             {
                 if (this.getRecipeCategory() != null && !this.matchRecipeCategory(entry.category()))
                 {
