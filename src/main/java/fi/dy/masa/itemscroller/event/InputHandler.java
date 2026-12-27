@@ -210,6 +210,7 @@ public class InputHandler implements IKeybindProvider, IKeyboardInputHandler, IM
                         InventoryUtils.isCraftingSlot(gui, slot))
                     {
                         InventoryUtils.rightClickCraftOneStack(gui);
+                        cancel = true;
                     }
                     else if (Configs.Toggles.SHIFT_PLACE_ITEMS.getBooleanValue() &&
                              isAttack && isShiftDown &&

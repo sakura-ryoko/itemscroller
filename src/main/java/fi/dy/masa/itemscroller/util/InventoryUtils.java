@@ -1613,22 +1613,17 @@ public class InventoryUtils
             return;
         }
 
-        int sizeLast = 0;
+        ItemStack craftingResult = slot.getItem();
 
-        while (true)
+        int maxStackSize = craftingResult.getMaxStackSize();
+        int craftCount = getStackSize(craftingResult);
+        int cursorCount = getStackSize(stackCursor);
+
+        int craftsNeeded = (maxStackSize - cursorCount) / craftCount;
+
+        for (int i = 0; i < craftsNeeded; i++)
         {
-            rightClickSlot(gui, slot.index);
-            stackCursor = gui.getMenu().getCarried();
-
-            // Failed to craft items, or the stack became full, or ran out of ingredients
-            if (isStackEmpty(stackCursor) || getStackSize(stackCursor) <= sizeLast ||
-                getStackSize(stackCursor) >= stackCursor.getMaxStackSize() ||
-                areStacksEqual(slot.getItem(), stackCursor) == false)
-            {
-                break;
-            }
-
-            sizeLast = getStackSize(stackCursor);
+            leftClickSlot(gui, slot.index);
         }
     }
 
