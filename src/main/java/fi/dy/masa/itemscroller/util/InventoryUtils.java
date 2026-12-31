@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -82,7 +83,6 @@ public class InventoryUtils
     public static boolean bufferInvUpdates = false;
     public static List<Packet<ClientGamePacketListener>> invUpdatesBuffer = new ArrayList<>();
     private static CreativeModeTab.ItemDisplayParameters displayContext;
-    public static boolean ignoreScrollingInsideOfBundles = false;
 
     /*
     private static Pair<Integer, Integer> lastSwapTry = Pair.of(-1, -1);
@@ -94,11 +94,6 @@ public class InventoryUtils
     public static void setInhibitCraftingOutputUpdate(boolean inhibitUpdate)
     {
         inhibitCraftResultUpdate = inhibitUpdate;
-    }
-
-    public static void setIgnoreScrollingInsideOfBundles(boolean toggle)
-    {
-        ignoreScrollingInsideOfBundles = toggle;
     }
 
     public static void onSlotChangedCraftingGrid(Player player,
@@ -256,7 +251,14 @@ public class InventoryUtils
         Slot slot = AccessorUtils.getSlotUnderMouse(gui);
 
         // We require an empty cursor
-        if (slot == null || isStackEmpty(gui.getMenu().getCarried()) == false || ignoreScrollingInsideOfBundles)
+        if (slot == null || isStackEmpty(gui.getMenu().getCarried()) == false)
+        {
+            return false;
+        }
+
+        // Leave scrolling over a bundle to vanilla, which uses it to select an item inside the bundle.
+        // Check the hovered slot directly, so that this can never get stuck for other slots.
+        if (slot.getItem().getItem() instanceof BundleItem)
         {
             return false;
         }

@@ -168,7 +168,7 @@ public class InputHandler implements IKeybindProvider, IKeyboardInputHandler, IM
                         recipes.scrollSelection(dWheel < 0);
                         cancel = true;
                     }
-                    else if (!InventoryUtils.ignoreScrollingInsideOfBundles)
+                    else
                     {
                         cancel = InventoryUtils.tryMoveItems(gui, recipes, dWheel > 0);
                     }
